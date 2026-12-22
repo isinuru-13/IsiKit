@@ -983,6 +983,14 @@ Object.assign(T.en,{"reserve": "Reserve (24 h)", "reserveConfirm": "Reserve this
 Object.assign(T.az,{"reserve": "Rezerv et (24 saat)", "reserveConfirm": "Bu forma 24 saatlıq rezerv edilsin? Digər alıcılar onu rezerv olunmuş görəcək. Satıcı ilə WhatsApp-da əlaqə saxlayın və ödənişi yalnız şəxsən edin.", "reserved": "Rezerv edildi. Satıcı ilə əlaqə üçün 24 saatınız var.", "reservedBadge": "Rezerv olunub", "soldBadge": "Satılıb", "reservedForYou": "Sizin üçün rezerv olunub, son vaxt", "reservedBy": "Alıcı tərəfindən rezerv olunub, son vaxt", "cancelRes": "Rezervi ləğv et", "releaseConfirm": "Rezerv ləğv edilsin?", "releaseRes": "Rezervi ləğv et", "markSold": "Satıldı kimi işarələ", "markSoldConfirm": "Elan satıldı kimi işarələnsin? Alıcılar artıq rezerv edə bilməyəcək.", "undoSold": "Yenidən satışa qaytar", "soldNote": "Bu forma satılıb.", "resLimit": "Eyni anda ən çox 2 rezerviniz ola bilər.", "resRecent": "Bu formanı son 24 saatda artıq rezerv etmisiniz.", "resTaken": "Bu formanı indicə kimsə rezerv etdi.", "resOwn": "Bu sizin öz elanınızdır.", "resUnavailable": "Bu elan mövcud deyil.", "resDenied": "Bu əməliyyata icazəniz yoxdur."});
 Object.assign(T.ru,{"reserve": "Забронировать (24 ч)", "reserveConfirm": "Забронировать эту футболку на 24 часа? Другие покупатели увидят, что она забронирована. Свяжитесь с продавцом в WhatsApp и платите только при личной встрече.", "reserved": "Забронировано. У вас есть 24 часа, чтобы связаться с продавцом.", "reservedBadge": "Забронировано", "soldBadge": "Продано", "reservedForYou": "Забронировано для вас до", "reservedBy": "Забронировано покупателем до", "cancelRes": "Отменить бронь", "releaseConfirm": "Отменить бронь?", "releaseRes": "Снять бронь", "markSold": "Отметить как проданное", "markSoldConfirm": "Отметить объявление как проданное? Бронировать его больше будет нельзя.", "undoSold": "Вернуть в продажу", "soldNote": "Эта футболка продана.", "resLimit": "Одновременно можно держать не более 2 броней.", "resRecent": "Вы уже бронировали эту футболку за последние 24 часа.", "resTaken": "Эту футболку только что забронировали.", "resOwn": "Это ваше собственное объявление.", "resUnavailable": "Это объявление недоступно.", "resDenied": "У вас нет прав на это действие."});
 Object.assign(ERR,{sh_res_login:'needLogin',sh_res_limit:'resLimit',sh_res_recent:'resRecent',sh_res_taken:'resTaken',sh_res_own:'resOwn',sh_res_unavailable:'resUnavailable',sh_res_denied:'resDenied'});
+Object.assign(T.en,{"deleteMine": "Delete listing", "deleteConfirm": "Delete this listing? It will disappear from the catalog.", "resActive": "This shirt is reserved by a buyer. Release the reservation first."});
+Object.assign(T.az,{"deleteMine": "Elanı sil", "deleteConfirm": "Elan silinsin? Kataloqdan yox olacaq.", "resActive": "Bu forma alıcı tərəfindən rezerv olunub. Əvvəlcə rezervi ləğv edin."});
+Object.assign(T.ru,{"deleteMine": "Удалить объявление", "deleteConfirm": "Удалить это объявление? Оно исчезнет из каталога.", "resActive": "Эта футболка забронирована покупателем. Сначала снимите бронь."});
+Object.assign(ERR,{sh_res_active:'resActive'});
+Object.assign(T.en,{"notReserved": "Reserve the shirt first. Only the buyer who reserved it can confirm the purchase."});
+Object.assign(T.az,{"notReserved": "Əvvəlcə formanı rezerv edin. Alışı yalnız rezerv edən alıcı təsdiqləyə bilər."});
+Object.assign(T.ru,{"notReserved": "Сначала забронируйте футболку. Подтвердить покупку может только забронировавший покупатель."});
+Object.assign(ERR,{NOT_RESERVED:'notReserved'});
 function tr(k){return (T[L]&&T[L][k])||T.en[k]||k}
 function hhmm(u){try{return new Date(u).toLocaleString([],{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
 function tasks(){return (T[L]&&T[L].taskList)||T.en.taskList}
@@ -1047,7 +1055,7 @@ async function refreshCatalog(){
   let inside=el('div','inside'),s=lv[x.seller_id];
   let wa=(x.seller_phone&&!(st&&(st.state==='sold'||(st.state==='reserved'&&!st.mine))))?el('a','sh-btn',tr('whatsapp')):null;if(wa){wa.href='https://wa.me/'+x.seller_phone.replace(/\D/g,'')+'?text='+encodeURIComponent(tr('waText').replace('{club}',x.club));wa.target='_blank';wa.rel='noopener';wa.style.textDecoration='none';wa.style.display='inline-block'}
   let comment=el('textarea');comment.maxLength=1000;comment.placeholder=tr('comment');
-  let actions=el('div','sh-row');actions.append(btn(tr('send'),'secondary',()=>postComment(x.id,comment.value)),btn(tr('sold'),'',()=>markReceived(x.id)),btn(tr('report'),'secondary',()=>reportListing(x.id)));
+  let actions=el('div','sh-row');actions.append(btn(tr('send'),'secondary',()=>postComment(x.id,comment.value)),...(st&&st.mine?[btn(tr('sold'),'',()=>markReceived(x.id))]:[]),btn(tr('report'),'secondary',()=>reportListing(x.id)));
   let comments=el('div','sh-muted');comments.id='shComments-'+x.id;
   inside.append(el('h3','',x.club),el('p','sh-muted',sizeLabel(x.size)+' · '+condLabel(x.condition_version)+(x.defects?' · '+x.defects:'')),el('div','sh-price',Number(x.price).toFixed(2)+' '+x.currency),el('p','sh-muted',tr('seller')+': '+(s?levelLabel(s.level)+' · '+s.sales:'—')),el('p','sh-note sh-warning',tr('cardWarn')));
   if(!st&&!mineSeller)inside.append(btn(tr('reserve'),'',()=>reserveListing(x.id)));
@@ -1073,13 +1081,14 @@ async function markReceived(id){if(!user){alert(tr('needLogin'));return}if(!conf
 async function reserveListing(id){if(!user){alert(tr('needLogin'));return}if(!confirm(tr('reserveConfirm')))return;let r=await sb.rpc('sh_reserve',{p_listing:String(id)});if(r.error)alert(errText(r.error));else alert(tr('reserved'));refreshCatalog()}
 async function releaseListing(id){if(!user){alert(tr('needLogin'));return}if(!confirm(tr('releaseConfirm')))return;let r=await sb.rpc('sh_release',{p_listing:String(id)});if(r.error)alert(errText(r.error));refreshCatalog();loadMine()}
 async function sellerSold(id){if(!user){alert(tr('needLogin'));return}if(!confirm(tr('markSoldConfirm')))return;let r=await sb.rpc('sh_mark_sold',{p_listing:String(id)});if(r.error)alert(errText(r.error));refreshCatalog();loadMine()}
+async function deleteMine(id){if(!user){alert(tr('needLogin'));return}if(!confirm(tr('deleteConfirm')))return;let r=await sb.rpc('sh_delete_listing',{p_listing:String(id)});if(r.error)alert(errText(r.error));refreshCatalog();loadMine()}
 async function reportListing(id){if(!user){alert(tr('needLogin'));return}let reason=prompt(tr('reportPrompt'));if(!reason||!reason.trim())return;let r=await sb.from('sh_reports').insert({listing_id:id,reporter_id:user.id,reason:reason.trim()});alert(r.error?errText(r.error):tr('reported'))}
 
 /* ---------- MY ACCOUNT ---------- */
 function startResubmit(x){resubmitOf=x.id;pendingId=null;setClub(x.club);$('shCurrency').value=x.currency||'AZN';$('shSize').value=x.size;$('shCondition').value=x.condition_version;$('shPrice').value=x.price;$('shDefects').value=x.defects||'';tab('sell');msg('shSubmitStatus',tr('resubmitHint'))}
 async function loadMine(){
  let box=$('shMyListings');if(!sb||!user){box.textContent=tr('needLogin');return}
- let [st,ls,sq]=await Promise.all([sb.rpc('sh_my_status'),sb.from('sh_listings').select('id,club,size,condition_version,defects,price,currency,status,rejection_reason').eq('seller_id',user.id).order('created_at',{ascending:false}),sb.rpc('sh_sale_states')]);let ss2={};((sq&&sq.data)||[]).forEach(z=>ss2[z.listing_id]=z);
+ let [st,ls,sq]=await Promise.all([sb.rpc('sh_my_status'),sb.from('sh_listings').select('id,club,size,condition_version,defects,price,currency,status,rejection_reason').eq('seller_id',user.id).neq('status','deleted').order('created_at',{ascending:false}),sb.rpc('sh_sale_states')]);let ss2={};((sq&&sq.data)||[]).forEach(z=>ss2[z.listing_id]=z);
  box.innerHTML='';
  if(st.data){let s=st.data,c=el('div','sh-note');c.append(el('b','',levelLabel(s.level)),el('div','',tr('limitsLine').replace('{du}',s.daily_used).replace('{dm}',s.daily_max).replace('{au}',s.active_used).replace('{am}',s.active_max).replace('{s}',s.sales)));
   if(s.blocked)c.append(el('div','',tr('blocked')+(s.blocked_until&&new Date(s.blocked_until)>new Date()?' · '+tr('blockedUntil')+' '+new Date(s.blocked_until).toLocaleString():'')));
@@ -1088,7 +1097,7 @@ async function loadMine(){
  if(ls.error){box.append(el('div','',errText(ls.error)));return}
  (ls.data||[]).forEach(x=>{let d=el('div','sh-card');d.append(el('div','',x.club+' · '+sizeLabel(x.size)+' · '+x.price+' '+x.currency+' · '+tr('status'+x.status.charAt(0).toUpperCase()+x.status.slice(1))+(x.rejection_reason?' · '+x.rejection_reason:'')));if(x.status==='rejected')d.append(btn(tr('resubmit'),'secondary',()=>startResubmit(x)));
   if(x.status==='approved'){let z=ss2[String(x.id)];if(z&&z.state==='sold')d.append(el('div','sh-note',tr('soldNote')),btn(tr('undoSold'),'secondary',()=>releaseListing(x.id)));else{if(z)d.append(el('div','sh-note',tr('reservedBy')+' '+hhmm(z.until)),btn(tr('releaseRes'),'secondary',()=>releaseListing(x.id)));d.append(btn(tr('markSold'),'',()=>sellerSold(x.id)))}}
-  box.append(d)})}
+  d.append(btn(tr('deleteMine'),'secondary',()=>deleteMine(x.id)));box.append(d)})}
 
 /* ---------- ADMIN ---------- */
 async function rpcDo(name,args){let r=await sb.rpc(name,args);if(r.error){alert(errText(r.error));return false}return true}
