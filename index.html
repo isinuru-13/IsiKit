@@ -706,6 +706,10 @@ html.is-scrolling *,html.is-scrolling *::before,html.is-scrolling *::after{anima
 #gate.pop .gatebox{position:relative;width:min(440px,100%);margin:0;max-height:92vh;overflow:auto}
 .gclose{position:absolute;top:10px;right:12px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:22px;line-height:1}
 </style>
+<style id="ik-dot">
+#acctBtn{position:relative}
+#acctBtn.has-dot::after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:#ff2b2b;border:2px solid var(--paper,#0c0f17);animation:pulse 1.6s infinite}
+</style>
 </head>
 <body class="entered">
 <audio id="song" preload="none" loop=""></audio>
@@ -1750,9 +1754,36 @@ window.IK_CONFIG = {
     loadCard(function (c, err) {
       var b = $('#isiCard'); if (!b) return;
       if (!c) { b.innerHTML = '<p class="note">' + esc(err || 'Card unavailable') + '</p>'; return; }
-      b.innerHTML = isiCardHTML(c); paintHist();
+      b.innerHTML = isiCardHTML(c); paintHist(); bwDot(false); try { bonusWatch(true); } catch (x) {}
     });
   }
+  var bwTimer = 0, bwBusy = false;
+  function bwKey() { return 'ik-bonus-seen:' + ukey(); }
+  function bwDot(on) { var b = $('#acctBtn'); if (b) b.classList.toggle('has-dot', !!on); }
+  function bonusWatch(open) {
+    if (!bonusOK() || bwBusy) return;
+    bwBusy = true;
+    function qry(cols) { return sb.from('bonus_transactions').select(cols).eq('kind', 'transfer_in').order('created_at', { ascending: false }).limit(5); }
+    qry('amount,created_at,counterparty_name,counterparty_email').then(function (r) { return (r && r.error) ? qry('amount,created_at') : r; }).then(function (r) {
+      bwBusy = false;
+      var rows = (r && r.data) || []; if (!rows.length) { bwDot(false); return; }
+      var seen = ls(bwKey(), null), latest = rows[0].created_at;
+      if (!seen) { sv(bwKey(), latest); bwDot(false); return; }
+      var fresh = rows.filter(function (x) { return new Date(x.created_at).getTime() > new Date(seen).getTime(); });
+      if (open) { sv(bwKey(), latest); bwDot(false); return; }
+      if (!fresh.length) return;
+      var total = fresh.reduce(function (a, x) { return a + Number(x.amount); }, 0), f = fresh[fresh.length - 1];
+      var who = f.counterparty_name || f.counterparty_email || '';
+      toast('Bonus received: ' + money(total) + (fresh.length === 1 && who ? ' from ' + who : ' from friends'));
+      bwDot(true); sv(bwKey(), latest); bwDot(true);
+    }, function () { bwBusy = false; });
+  }
+  function bonusWatchStart() {
+    clearInterval(bwTimer); bwDot(false);
+    if (!bonusOK()) return;
+    bonusWatch(false); bwTimer = setInterval(function () { if (!document.hidden) bonusWatch(false); }, 60000);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) bonusWatch(false); });
   var SEND_ERR = [
     ['tapılmadı', 'Card number not found.'], ['Özünüzə', 'You cannot send bonus to yourself.'],
     ['Gündəlik limit', 'Daily limit reached: 2 transfers per day.'], ['məbləğ limiti', 'Daily amount limit reached ($20).'],
@@ -1944,7 +1975,7 @@ window.IK_CONFIG = {
     b.innerHTML = u && !u.guest ? '<b>' + esc((u.name || '?').charAt(0).toUpperCase()) + '</b>' : acctIcon;
     b.setAttribute('aria-label', u ? (u.guest ? 'Guest account' : 'Profile: ' + u.name) : 'Sign in');
   }
-  function setUser(u) { state.user = u; sv('ik-session', u && u.guest ? { guest: true } : null); paintAcct(); if (!recovering) paintGate(); if (u && state.after) { var fn = state.after; state.after = null; setTimeout(fn, 150); } }
+  function setUser(u) { state.user = u; setTimeout(function () { try { bonusWatchStart(); } catch (x) {} }, 600); sv('ik-session', u && u.guest ? { guest: true } : null); paintAcct(); if (!recovering) paintGate(); if (u && state.after) { var fn = state.after; state.after = null; setTimeout(fn, 150); } }
   function saveOrder(o) {
     var k = 'ik-orders:' + ukey(), l = ls(k, []);
     l.unshift({ id: o.id, date: new Date().toLocaleDateString(), total: o.total, items: o.items.map(function (i) { return i.qty + ' × ' + i.label; }) });
