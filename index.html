@@ -2187,7 +2187,7 @@ window.IK_CONFIG = {
     else if (name === 'users') { box.innerHTML = '<input id="admQ" class="adm-search" type="search" placeholder="Search by name or email" autocomplete="off"><div id="admUs"><p class="note">Loading…</p></div>'; loadUsers(''); }
   }
   function loadOrders() {
-    admRpc('admin_orders', { p_limit: 30, p_offset: admOrd.off }).then(function (r) {
+    admRpc('admin_orders_v2', { p_limit: 30, p_offset: admOrd.off }).then(function (r) { return (r && r.error) ? admRpc('admin_orders', { p_limit: 30, p_offset: admOrd.off }) : r; }).then(function (r) {
       var box = $('#admOrd'); if (!box) return;
       if (r.error) { box.innerHTML = admErr(r); return; }
       var rows = r.data || []; admOrd.rows = admOrd.rows.concat(rows);
@@ -2196,7 +2196,8 @@ window.IK_CONFIG = {
         var its = Array.isArray(o.items) ? o.items : [];
         return '<div class="adm-card"><div class="adm-top"><div><b>#' + esc(String(o.id).slice(0, 8).toUpperCase()) + '</b> · ' + esc(o.customer || '—') + '<br><small>' + esc(o.email || '') + ' · ' + esc(admDT(o.created_at)) + '</small></div>' +
           '<div style="text-align:right"><b>' + money(Number(o.total)) + '</b>' + (Number(o.discount) > 0 ? '<br><small>student discount −' + money(Number(o.discount)) + '</small>' : '') + '</div></div>' +
-          '<ul>' + its.map(function (i) { return '<li>' + esc((i.qty || 1) + ' × ' + (i.label || i.id || 'Item')) + '</li>'; }).join('') + '</ul></div>';
+          '<ul>' + its.map(function (i) { return '<li>' + esc((i.qty || 1) + ' × ' + (i.label || i.id || 'Item')) + '</li>'; }).join('') + '</ul>' +
+          (o.status === 'cancelled' ? '<p class="note" style="color:var(--err);font-weight:800">Cancelled · bonus reversed</p>' : (o.status ? '<div class="adm-row"><button class="btn alt" type="button" data-ocancel="' + esc(o.id) + '">Cancel order</button></div>' : '')) + '</div>';
       }).join('') + (rows.length === 30 ? '<div class="adm-row"><button class="btn alt" type="button" data-adm-more="1">Load more</button></div>' : '');
     });
   }
@@ -2309,6 +2310,16 @@ window.IK_CONFIG = {
   }
   document.addEventListener('click', function (e) {
     var t = e.target; if (!t || !t.closest) return;
+    var oc = t.closest('[data-ocancel]');
+    if (oc) {
+      if (!confirm('Cancel this order? The bonus earned from it will be taken back and any bonus used will be returned.')) return;
+      oc.disabled = true;
+      admRpc('admin_cancel_order', { p_order: oc.getAttribute('data-ocancel') }).then(function (r) {
+        if (r.error) { oc.disabled = false; return toast(r.error.message || 'Failed'); }
+        toast('Order cancelled'); admOrd = { off: 0, rows: [] }; loadOrders();
+      });
+      return;
+    }
     var at = t.closest('[data-adm-tab]'); if (at) { admTab(at.getAttribute('data-adm-tab')); return; }
     var mo = t.closest('[data-adm-more]'); if (mo) { admOrd.off += 30; mo.disabled = true; loadOrders(); return; }
     var ua = t.closest('[data-uact]'); if (ua) userAct(ua);
