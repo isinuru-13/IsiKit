@@ -700,6 +700,12 @@ body.gm-lock>*:not(.gm),body.gm-lock>*:not(.gm) *{animation-play-state:paused!im
 html.is-scrolling *,html.is-scrolling *::before,html.is-scrolling *::after{animation-play-state:paused!important}
 .gm-top,.sh-head{backdrop-filter:none!important}
 </style>
+<style id="ik-gate">
+#gate:not(.pop){display:none!important}
+#gate.pop{position:fixed;inset:0;z-index:95;display:grid!important;place-items:center;padding:16px;overflow:auto;background:rgba(2,3,6,.78)}
+#gate.pop .gatebox{position:relative;width:min(440px,100%);margin:0;max-height:92vh;overflow:auto}
+.gclose{position:absolute;top:10px;right:12px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:22px;line-height:1}
+</style>
 </head>
 <body class="entered">
 <audio id="song" preload="none" loop=""></audio>
@@ -982,7 +988,7 @@ function fillSelects(){let s=$('shSize').value,c=$('shCondition').value;$('shSiz
 function applyLang(){document.documentElement.setAttribute('data-sh-lang',L);$('shSubtitle').textContent=tr('subtitle');document.querySelectorAll('#shWindow [data-i18n]').forEach(e=>{let v=(T[L]&&T[L][e.dataset.i18n])||T.en[e.dataset.i18n];if(v)e.textContent=v});document.querySelectorAll('.sh-tab').forEach(b=>b.textContent=tr(b.dataset.shTab));$('shSearch').placeholder=tr('search');$('shClubOther').placeholder=tr('clubOtherPh');if(clubPick)clubPick.refresh();if(ccPick)ccPick.refresh();fillSelects();if($('shRoot').classList.contains('open')){let a=document.querySelector('.sh-tab[aria-selected=true]').dataset.shTab;if(a==='account')loadMine();if(a==='admin')loadAdmin();checkSession()}}
 function syncLang(){let g=window.IKLang&&window.IKLang.get();L=(g==='ru'||g==='az')?g:'en';applyLang();if($('shRoot').classList.contains('open'))refreshCatalog()}
 function open(){ensureClient();syncLang();$('shRoot').classList.add('open');$('shRoot').setAttribute('aria-hidden','false');document.body.classList.add('sh-lock');refreshCatalog();checkSession()}
-function close(){$('shRoot').classList.remove('open');$('shRoot').setAttribute('aria-hidden','true');document.body.classList.remove('sh-lock');stopCamera()}
+function close(){$('shRoot').classList.remove('open');$('shRoot').setAttribute('aria-hidden','true');document.body.classList.remove('sh-lock');if(typeof stopCamera==="function")stopCamera()}
 function tab(name){document.querySelectorAll('.sh-tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.shTab===name)));document.querySelectorAll('[data-sh-panel]').forEach(p=>p.classList.toggle('sh-hidden',p.dataset.shPanel!==name));if(name==='account')loadMine();if(name==='admin')loadAdmin()}
 function cfg(){let c=window.IK_SB||{};if(!c.url||!c.key||!window.supabase)return null;try{return window.supabase.createClient(c.url,c.key)}catch(e){return null}}
 function phoneDigits(){return ($('shPhone').value||'').replace(/\D/g,'').replace(/^0+/,'')}
@@ -1616,7 +1622,6 @@ window.IK_CONFIG = {
   /* ---- Product sheet ---- */
   function unitPrice(c, name, num) { return c.price + (name || num ? PRINT_FEE : 0); }
   function openSheet(id) {
-    if (needLogin()) return;
     var c = byId[id];
     state.sel = { id: id, size: 'M', qty: 1, first: '', name: '', num: '', back: false };
     state.view = 'sheet';
@@ -1791,6 +1796,7 @@ window.IK_CONFIG = {
   }
   function sig(s) { return [s.size, s.qty, s.first, s.name, s.num].join('|'); }
   function addToCart() {
+    if (needLogin(addToCart, true)) return;
     var s = state.sel, c = byId[s.id];
     if ((s.first || s.name || s.num) && s.confirm !== sig(s)) {
       s.confirm = sig(s); updateSheet();
@@ -1808,7 +1814,7 @@ window.IK_CONFIG = {
     return byId[i.id].name + ' ' + byId[i.id].kit.toLowerCase() + ' shirt (Size ' + i.size + ')' + (n || i.num ? ' | Print: ' + [n, i.num ? '#' + i.num : ''].filter(Boolean).join(' ') : ' | No print'); }
 
   function openDrawer(step) {
-    if (step === 'checkout' && needLogin()) return;
+    if (step === 'checkout' && needLogin(function () { openDrawer('checkout'); })) return;
     state.view = step || 'cart'; bonusSync(state.view);
     var head = function (t) { return '<div class="drawer-head"><h2>' + t + '</h2><button class="icon-btn" type="button" data-act="close" aria-label="Close">' + closeIcon + '</button></div>'; };
     var html;
@@ -1938,7 +1944,7 @@ window.IK_CONFIG = {
     b.innerHTML = u && !u.guest ? '<b>' + esc((u.name || '?').charAt(0).toUpperCase()) + '</b>' : acctIcon;
     b.setAttribute('aria-label', u ? (u.guest ? 'Guest account' : 'Profile: ' + u.name) : 'Sign in');
   }
-  function setUser(u) { state.user = u; sv('ik-session', u && u.guest ? { guest: true } : null); paintAcct(); if (!recovering) paintGate(); }
+  function setUser(u) { state.user = u; sv('ik-session', u && u.guest ? { guest: true } : null); paintAcct(); if (!recovering) paintGate(); if (u && state.after) { var fn = state.after; state.after = null; setTimeout(fn, 150); } }
   function saveOrder(o) {
     var k = 'ik-orders:' + ukey(), l = ls(k, []);
     l.unshift({ id: o.id, date: new Date().toLocaleDateString(), total: o.total, items: o.items.map(function (i) { return i.qty + ' × ' + i.label; }) });
@@ -1951,19 +1957,21 @@ window.IK_CONFIG = {
   }
   function paintGate(reg) {
     var g = $('#gate');
-    g.hidden = !!state.user;
-    g.innerHTML = state.user ? '' : '<div class="gatebox panel"><h2>Sign in to shop</h2><p class="sub">Log in, create an account or continue as a guest before buying a shirt.</p>' +
+    g.hidden = !!state.user; if (state.user) g.classList.remove('pop');
+    g.innerHTML = state.user ? '' : '<div class="gatebox panel"><button class="gclose" type="button" data-gclose aria-label="Close">\u00d7</button><h2>Sign in to shop</h2><p class="sub">Log in, create an account or continue as a guest to buy a shirt.</p>' +
       '<div class="tabs"><button class="tab" type="button" data-at="0" aria-pressed="' + !reg + '">Sign in</button><button class="tab" type="button" data-at="1" aria-pressed="' + !!reg + '">Create account</button></div>' +
       authForm(reg) + '<button class="btn alt" type="button" data-act="guest">Continue as guest</button><p class="note">Demo accounts are saved only in this browser. Do not use your email password.</p></div>';
   }
-  function needLogin() {
+  function needLogin(after, keep) {
     if (state.user) return false;
-    closeLayer(); toast('Sign in or continue as guest first');
-    $('#gate').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (!keep) closeLayer();
+    state.after = after || null;
+    var g = $('#gate'); if (!g.innerHTML.trim()) paintGate();
+    g.hidden = false; g.classList.add('pop');
     return true;
   }
   function openAcct(reg) {
-    if (needLogin()) return;
+    if (needLogin(function () { openAcct(reg); })) return;
     var u = state.user, h, orders = ls('ik-orders:' + ukey(), []);
     var ol = orders.length ? '<h3 style="font-size:22px;margin:18px 0 6px">Your orders</h3>' + orders.map(function (o) { return '<div class="ord"><b>#' + esc(o.id) + '</b> · ' + esc(o.date) + ' · ' + money(o.total) + '<br><span class="note">' + o.items.map(esc).join('<br>') + '</span></div>'; }).join('') : '<p class="note" style="margin-top:14px">No orders yet.</p>';
     if (u && !u.guest) h = '<h2>My profile</h2><p class="sub">Your details are used to fill in checkout.</p><div id="isiCard"></div><form id="prof"><div class="field"><label for="pfN">Full name</label><input id="pfN" type="text" value="' + esc(u.name) + '"></div><div class="field"><label>Email</label><input type="email" value="' + esc(u.email) + '" disabled></div><div class="field"><label for="pfA">Delivery address</label><input id="pfA" type="text" value="' + esc(u.addr || '') + '"></div><button class="btn" type="submit">Save profile</button></form>' + (u.role === 'admin' ? '' : '<div class="stud-box" id="studBox"></div>') + (u.role === 'admin' ? '<button class="btn alt" type="button" data-act="admin" style="margin-top:10px">Admin: student requests</button>' : '') + '<button class="btn alt" type="button" data-act="support" style="margin-top:10px">Support: write to us</button>' + (u.role === 'admin' ? '<button class="btn alt" type="button" data-act="admin-support" style="margin-top:10px">Admin: support messages</button>' : '') + '<button class="btn alt" type="button" data-act="logout" style="margin-top:10px">Sign out</button>' + ol;
@@ -1975,7 +1983,7 @@ window.IK_CONFIG = {
   }
   var MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   function showErr(msg) { var er = $('#aErr'); if (!er) { if (msg) toast(msg); return; } er.textContent = msg; er.hidden = !msg; }
-  function gateStep(inner) { var g = $('#gate'); g.hidden = false; g.innerHTML = '<div class="gatebox panel">' + inner + '<p class="note"><button class="linkbtn" type="button" data-at="0">Back to sign in</button></p></div>'; }
+  function gateStep(inner) { var g = $('#gate'); g.hidden = false; g.classList.add('pop'); g.innerHTML = '<div class="gatebox panel">' + inner + '<p class="note"><button class="linkbtn" type="button" data-at="0">Back to sign in</button></p></div>'; }
   var errLine = '<p class="note" id="aErr" role="alert" style="color:var(--err);font-weight:700" hidden></p>';
   var here = function () { return location.href.split('#')[0].split('?')[0]; };
   function sbMsg(e) {
@@ -4164,6 +4172,46 @@ document.getElementById('enter').addEventListener('click',function(){if(!get())s
    window.scrollTo({top:g.getBoundingClientRect().top+window.pageYOffset-off,behavior:'smooth'});
   },120);
  });
+})();
+</script>
+<script>
+(function(){
+ function $(i){return document.getElementById(i)}
+ var list=[
+  {is:function(){return document.querySelector('.sh-viewer')},close:function(e){var x=e.querySelector('.sh-viewer-x');x&&x.click()}},
+  {is:function(){return document.querySelector('.gm')},close:function(e){var x=e.querySelector('.gm-x');x&&x.click()}},
+  {is:function(){var r=$('shRoot');return r&&r.classList.contains('open')?r:null},close:function(){var x=$('shClose');x&&x.click()}},
+  {is:function(){return window.__ikGateOpen&&window.__ikGateOpen()},close:function(){window.__ikGateShut()}},
+  {is:function(){return $('fav')},close:function(e){e.remove()}},
+  {is:function(){var l=$('layer');return l&&l.innerHTML.trim()?l:null},close:function(e){var x=e.querySelector('[data-act="close"]');x&&x.click()}}
+ ];
+ function depth(){var n=0;list.forEach(function(o){if(o.is())n++});return n}
+ function top(){for(var i=0;i<list.length;i++){var e=list[i].is();if(e)return {o:list[i],e:e}}return null}
+ var hist=0,ignore=0,tm=0;
+ function sync(){
+  tm=0;var d=depth();
+  while(hist<d){try{history.pushState({ikOverlay:hist+1},'')}catch(x){break}hist++}
+  if(hist>d){var diff=hist-d;hist=d;ignore++;try{history.go(-diff)}catch(x){ignore--}}
+ }
+ function later(){if(!tm)tm=setTimeout(sync,80)}
+ new MutationObserver(later).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','aria-hidden']});
+ window.addEventListener('popstate',function(){
+  if(ignore>0){ignore--;return}
+  if(hist>0)hist--;
+  var t=top();if(t)t.o.close(t.e);
+  later();
+ });
+})();
+</script>
+<script>
+(function(){
+ var g=document.getElementById('gate');
+ function shut(){g.classList.remove('pop')}
+ g.addEventListener('click',function(e){if(e.target===g||e.target.closest('[data-gclose]'))shut()});
+ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&g.classList.contains('pop'))shut()});
+ // let the Back button close it too
+ window.__ikGateOpen=function(){return g.classList.contains('pop')?g:null};
+ window.__ikGateShut=shut;
 })();
 </script>
 </body></html>
