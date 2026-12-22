@@ -1768,7 +1768,7 @@ window.IK_CONFIG = {
       bwBusy = false;
       var rows = (r && r.data) || []; if (!rows.length) { bwDot(false); return; }
       var seen = ls(bwKey(), null), latest = rows[0].created_at;
-      if (!seen) { sv(bwKey(), latest); bwDot(false); return; }
+      if (!seen) seen = new Date(Date.now() - 864e5).toISOString();
       var fresh = rows.filter(function (x) { return new Date(x.created_at).getTime() > new Date(seen).getTime(); });
       if (open) { sv(bwKey(), latest); bwDot(false); return; }
       if (!fresh.length) return;
